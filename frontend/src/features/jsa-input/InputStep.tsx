@@ -273,6 +273,7 @@ export function InputStep({
     return (
       <AdvancedDraftScreen
         kind="jsa"
+        includesWp={mode === "procedure"}
         jsaRules={jsaRules}
         description={getValues("work_description")}
         backLabel="กลับไปกรอกข้อมูล"

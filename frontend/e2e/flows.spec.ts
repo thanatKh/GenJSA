@@ -29,6 +29,7 @@ test.describe("JSA", () => {
     await fillInput(page);
     await page.getByRole("button", { name: "ใช้โมเดลภายนอก" }).click();
     await expect(page.getByRole("heading", { name: "ใช้โมเดลภายนอก" })).toBeVisible();
+    await expect(page.getByText("JSA อย่างเดียว", { exact: true })).toBeVisible();
     await importAnswer(page, "jsa-answer.json");
 
     await expect(field(page, "procedure-0-s1")).toHaveValue("กั้นเขตพื้นที่");
@@ -88,10 +89,16 @@ test.describe("JSA + Procedure", () => {
     await expect(page.getByRole("heading", { name: "ใช้โมเดลภายนอก", exact: true })).toBeVisible();
   });
 
-  test("outside AI for both: never calls the built-in AI, WP locked to JSA sub-steps", async ({ page }) => {
+  test("outside AI for both: never calls the built-in AI, WP locked to JSA sub-steps", async ({ page }, info) => {
+    if (info.project.name === "phone") await page.setViewportSize({ width: 320, height: 720 });
     const calls = await mockApi(page);
     await fillInput(page, "JSA + Procedure");
     await page.getByRole("button", { name: "ใช้โมเดลภายนอก" }).click();
+    await expect(page.getByText("JSA + WP · ร่าง JSA", { exact: true })).toBeVisible();
+    await expect(page.getByText("ตรวจทาน JSA แล้วจึงร่าง WP", { exact: true })).toBeVisible();
+    if (info.project.name === "phone") {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    }
     await importAnswer(page, "jsa-answer.json");
     await expect(field(page, "procedure-0")).toBeVisible();
 
@@ -101,6 +108,7 @@ test.describe("JSA + Procedure", () => {
     await dialog.getByRole("button", { name: /ใช้โมเดลภายนอก/ }).click();
 
     await expect(page.getByRole("heading", { name: "ใช้โมเดลภายนอก" })).toBeVisible();
+    await expect(page.getByText("ร่างขั้นตอนปฏิบัติงานจาก JSA", { exact: true })).toBeVisible();
     await expect(page.getByRole("radio", { name: "ละเอียด", exact: true })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: /แตกขั้นตอน/ })).toHaveCount(0);
     await expect(page.locator("#personal-prompt")).toHaveValue(/1\.1 ขอ Work Permit/);

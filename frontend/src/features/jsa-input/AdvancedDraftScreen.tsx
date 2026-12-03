@@ -47,8 +47,9 @@ function previewDetail(kind: AdvancedKind, step: PreviewStep) {
   return `· ขั้นตอนย่อย ${subs} ข้อ · อันตราย ${hazards} ข้อ`;
 }
 
-export function AdvancedDraftScreen<T extends PreviewDraft>({ kind, description, scope, backLabel, onBack, parse, onImport, jsaRules }: {
+export function AdvancedDraftScreen<T extends PreviewDraft>({ kind, includesWp = false, description, scope, backLabel, onBack, parse, onImport, jsaRules }: {
   kind: AdvancedKind;
+  includesWp?: boolean;
   description: string;
   scope?: string;
   backLabel: string;
@@ -59,6 +60,10 @@ export function AdvancedDraftScreen<T extends PreviewDraft>({ kind, description,
   jsaRules?: JsaPromptRules;
 }) {
   const defaultSplit = kind === "jsa";
+  const draftingJsaForWp = kind === "jsa" && includesWp;
+  const subtitle = kind === "wp"
+    ? "ร่างขั้นตอนปฏิบัติงานจาก JSA"
+    : draftingJsaForWp ? "JSA + WP · ร่าง JSA" : "JSA อย่างเดียว";
   const [saved] = useState(() => {
     const value = advancedDraft.load(kind, scope);
     if (!value) return null;
@@ -203,7 +208,10 @@ export function AdvancedDraftScreen<T extends PreviewDraft>({ kind, description,
           {backLabel}
         </Button>
         <h1 className="text-2xl font-semibold text-navy sm:text-[1.75rem]">ใช้โมเดลภายนอก</h1>
-        <p className="mt-0.5 text-sm text-muted">{kind === "wp" ? "ร่างขั้นตอนปฏิบัติงานจาก JSA" : "ร่าง JSA"}</p>
+        <p className="mt-0.5 text-sm font-medium text-ink">{subtitle}</p>
+        {draftingJsaForWp ? (
+          <p className="mt-0.5 text-sm text-muted">ตรวจทาน JSA แล้วจึงร่าง WP</p>
+        ) : null}
       </header>
       <Reveal show={sourceChanged} className="-m-1 p-1">
         <section className="grid min-w-0 gap-2 rounded-card border border-line bg-raised p-4">

@@ -4,6 +4,47 @@
 import { expect, test } from "@playwright/test";
 import { fillInput, fixture, mockApi } from "./helpers";
 
+test("drafting motion follows the wait and respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await mockApi(page);
+  await fillInput(page);
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
+  let finishRequest!: () => void;
+  const pending = new Promise<void>((resolve) => { finishRequest = resolve; });
+  await page.route("**/api/jsa/generate", async (route) => {
+    await pending;
+    await route.abort().catch(() => {});
+  });
+
+  try {
+    await page.getByRole("button", { name: "สร้างเอกสาร" }).click();
+    const panel = page.locator(".t-generating");
+    const dot = panel.locator(".t-matrix i").nth(1);
+    const lastChunk = panel.locator(".t-stream-w").last();
+    await expect(panel.getByRole("status")).toHaveText("รอคำตอบจากระบบ");
+    await expect(panel.locator(".t-matrix i")).toHaveCount(16);
+    await expect(dot).toHaveCSS("animation-name", "t-matrix-pulse");
+    await expect(dot).toHaveCSS("animation-delay", "0.12s");
+    await expect(lastChunk).toHaveCSS("opacity", "1");
+    await expect(lastChunk).toHaveCSS("transition-delay", "0.12s");
+
+    await page.clock.setFixedTime(start + 180_000);
+    await expect(panel.getByRole("status")).toHaveText("ยังไม่ได้รับคำตอบ");
+    await expect(panel.locator(".t-think-text").last()).toHaveCSS("opacity", "1");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(dot).toHaveCSS("animation-name", "none");
+    await expect(lastChunk).toHaveCSS("transition-property", "none");
+    await expect(panel.locator(".t-think-text").last()).toHaveCSS("transition-property", "none");
+    await panel.getByRole("button", { name: "ยกเลิก" }).click();
+    finishRequest();
+    await expect(panel).toBeHidden();
+  } finally {
+    finishRequest();
+  }
+});
+
 test("closing the company fields leaves both form actions free of dotted underlines", async ({ page }) => {
   await mockApi(page);
   await page.goto("/");
