@@ -52,7 +52,11 @@ test("home offers two document types and accepts a legacy job backup", async ({ 
   });
   await expect(formPanel).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(historyPanel).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(243, 246, 250)");
+  await expect(page.locator("#root > .bg-workspace")).toHaveCSS("background-color", "rgb(243, 246, 250)");
+  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.getByRole("banner")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.getByRole("banner")).toHaveCSS("backdrop-filter", "none");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#ffffff");
   const formBox = (await formPanel.boundingBox())!;
   const historyBox = (await historyPanel.boundingBox())!;
   if (isMobile) {

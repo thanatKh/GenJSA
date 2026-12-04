@@ -106,6 +106,9 @@
 }
 
 html {
+  /* Match the app bar at the viewport edge. The app shell paints the
+     workspace color inside the page. */
+  background-color: var(--surface);
   /* iOS Safari auto-zooms if inputs are smaller than 16px — set the base at 16 to avoid it */
   font-size: 16px;
   -webkit-text-size-adjust: 100%;
@@ -121,7 +124,7 @@ html {
    base layer so a touch-* utility class can still override it. */
 /* Glass surfaces go solid for people who've asked the system for less
    transparency (Reduce Transparency on iPhone/Mac) or more contrast — the
-   blur behind the app bar, the editors' bottom bars, toasts and dialog
+   blur behind the editors' bottom bars, toasts and dialog
    backdrops lowers the contrast of text over busy content, which is exactly
    what those settings are meant to prevent. Marker classes (t-glass*) sit on
    each surface; !important because the glass look comes from Tailwind
@@ -195,7 +198,6 @@ html {
 
 body {
   margin: 0;
-  background: var(--workspace);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 1rem;

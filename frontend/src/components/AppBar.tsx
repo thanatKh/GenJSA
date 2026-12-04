@@ -91,14 +91,12 @@ export function AppBar({
 
   return (
     <header
-      // Frosted glass: the page scrolls under this sticky bar, so a little of
-      // it shows through. 80% white keeps the bar's text at full contrast;
-      // browsers without backdrop-filter get a near-solid 95% instead of a
-      // see-through bar with nothing blurred.
+      // Keep the sticky bar opaque so Safari can use its white surface for
+      // the area above the viewport while the workspace scrolls underneath.
       // z-30: above anything that scrolls under it — Stepper nodes and
       // StepCard's focused cell are positioned (z-10), and at an equal z the
       // later element wins — but below dialogs (z-50).
-      className="sticky top-0 z-30 border-b border-line t-glass bg-surface/95 supports-backdrop-filter:bg-surface/80 supports-backdrop-filter:backdrop-blur-md"
+      className="sticky top-0 z-30 border-b border-line bg-surface"
     >
       {/* Explicit height (not just py-2.5) so EditorStep's sticky column
           header — lg only, so always past this sm: breakpoint — has a fixed
