@@ -1,6 +1,7 @@
 import { z } from "zod";
 import * as history from "../history";
 import { jsaDocumentSchema, procedureDocumentSchema } from "./schema";
+import { syncProcedureTitle } from "./procedureReference";
 import { exportAssets, importAssets, clearForHistoryIds } from "./photoStore";
 
 const entrySchema = z.object({ id: z.string().min(1), savedAt: z.number().finite(), doc: jsaDocumentSchema, procedure: procedureDocumentSchema.optional() });
@@ -70,7 +71,11 @@ export async function duplicateJob(entry: history.HistoryEntry, preserveDocument
   delete copy.revision;
   if (!preserveDocument) {
     copy.doc.header.work_activity = `${copy.doc.header.work_activity} (สำเนา)`.slice(0, 500);
-    if (copy.procedure) { copy.procedure.header = { ...copy.doc.header }; delete copy.procedure.sourceFingerprint; }
+    if (copy.procedure) {
+      copy.procedure = syncProcedureTitle(copy.procedure, copy.doc.header.work_activity);
+      copy.procedure.header = { ...copy.doc.header };
+      delete copy.procedure.sourceFingerprint;
+    }
   }
   const assets = await exportAssets([entry.id]);
   const remapped = await restoreBackup({

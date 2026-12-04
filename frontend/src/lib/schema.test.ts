@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hz, jsa, splitJsa, step } from "../test/fixtures";
+import { jsaReference, syncProcedureTitle } from "./procedureReference";
 import { hazardCount, jsaDocumentSchema, jsaFingerprint, jsaRows, linkedSubSteps, procedureDocumentSchema, procedureIsStale, subStepCount } from "./schema";
 
 describe("jsaRows — the printed numbering", () => {
@@ -84,7 +85,26 @@ describe("older documents", () => {
     const sourceFingerprint = JSON.stringify([{ ...doc.header, project: "" }, steps]);
     const wp = procedureDocumentSchema.parse({ header: doc.header, steps: [], sourceFingerprint });
     expect(procedureIsStale(doc, wp)).toBe(false);
+    doc.header.work_activity = "ชื่อกิจกรรมที่แก้ไขแล้ว";
+    expect(procedureIsStale(doc, wp)).toBe(false);
     doc.header.supervisor = "ผู้ทดสอบ";
     expect(procedureIsStale(doc, wp)).toBe(true);
+  });
+
+  it("updates the reference of a saved WP using its original label and preserves other references", () => {
+    const doc = splitJsa();
+    const oldLabel = "แบบฟอร์ม JSA ของหน่วยงาน";
+    const wp = procedureDocumentSchema.parse({
+      header: doc.header,
+      references: ["เอกสารประกอบอื่น", jsaReference(doc.header, oldLabel)],
+      sourceFingerprint: jsaFingerprint(doc),
+      steps: [],
+    });
+    const header = { ...doc.header, work_activity: "ชื่อกิจกรรมที่แก้ไขแล้ว" };
+    const updated = syncProcedureTitle(wp, header.work_activity);
+    expect(updated.header).toEqual(header);
+    expect(updated.references).toEqual(["เอกสารประกอบอื่น", jsaReference(header, oldLabel)]);
+    expect(updated.sourceFingerprint).toBe(wp.sourceFingerprint);
+    expect(syncProcedureTitle(updated, header.work_activity)).toBe(updated);
   });
 });

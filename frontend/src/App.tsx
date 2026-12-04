@@ -1,5 +1,5 @@
 import { BackupControls } from "./features/jsa-input/BackupControls";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePageHeading } from "./usePageHeading";
 import { AnimatePresence, motion } from "motion/react";
 
@@ -33,6 +33,7 @@ import {
 import { type CompanyLogo } from "./lib/companyLogo";
 import { photoKey } from "./lib/pdf/layout";
 import { parsePersonalProcedure, procedureSourceText } from "./lib/personalAi";
+import { syncProcedureTitle } from "./lib/procedureReference";
 import {
   procedureIsStale,
   type InputForm,
@@ -159,7 +160,7 @@ export default function App() {
   const [stage, setStage] = useState<Stage>(0);
   const scrollScope = useRef(0);
   const [doc, setDoc] = useState<JsaDocument | null>(() => docDraft.load());
-  const [procedure, setProcedure] = useState<ProcedureDocument | null>(() =>
+  const [storedProcedure, setProcedure] = useState<ProcedureDocument | null>(() =>
     procedureDraft.load(),
   );
   const [busy, setBusy] = useState(false);
@@ -168,6 +169,14 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [appName, setAppName] = useState("GenJSA");
   const [config, setConfig] = useState<PublicConfig | null>(null);
+  const workActivity = doc?.header.work_activity;
+  const referenceLabel = config?.procedure?.jsaReferenceLabel;
+  const procedure = useMemo(() => storedProcedure && workActivity !== undefined
+    ? syncProcedureTitle(storedProcedure, workActivity, referenceLabel)
+    : storedProcedure, [storedProcedure, workActivity, referenceLabel]);
+  useEffect(() => {
+    if (procedure) procedureDraft.save(procedure);
+  }, [procedure]);
   // Ref, not state: only ever read from an event handler (cancelGenerate),
   // never rendered — a state setter here would just cause an extra re-render
   // every generate call for no visual purpose
@@ -403,7 +412,6 @@ export default function App() {
     // yesterday's job restores both documents rather than silently half of it
     if (entry.procedure) {
       setProcedure(entry.procedure);
-      procedureDraft.save(entry.procedure);
     } else {
       discardProcedure();
     }
@@ -511,7 +519,6 @@ export default function App() {
       if (procedure) await quarantine();
       if (controller.signal.aborted || procedureController.current !== controller) return;
       setProcedure(generated);
-      procedureDraft.save(generated);
       // Photos survive a regenerate — they're the user's own work, not the
       // AI's. Drop only the ones whose sub-step number is gone from the new
       // draft, so repeated redrafts in one session can't accumulate
@@ -563,7 +570,6 @@ export default function App() {
 
   const updateProcedure = (next: ProcedureDocument) => {
     setProcedure(next);
-    procedureDraft.save(next);
   };
 
   // The procedure mirrors the JSA's step list, so edits to those steps leave

@@ -89,6 +89,30 @@ test.describe("JSA + Procedure", () => {
     await expect(page.getByRole("heading", { name: "ใช้โมเดลภายนอก", exact: true })).toBeVisible();
   });
 
+  test("renaming a JSA updates the existing WP title and reference after reopening", async ({ page }) => {
+    const calls = await mockApi(page);
+    await fillInput(page, "JSA + Procedure");
+    await page.getByRole("button", { name: "สร้างเอกสาร" }).click();
+    await forward(page, "ถัดไป").click();
+    await page.getByRole("alertdialog").getByRole("button", { name: /AI ในระบบ/ }).click();
+    const wording = page.getByRole("textbox", { name: "ขั้นตอนย่อยที่ 1.1", exact: true });
+    await wording.fill("รายละเอียด WP ที่แก้เอง");
+    await page.getByRole("button", { name: "กลับไปตรวจทาน JSA", exact: true }).click();
+    const title = "ตรวจเอกสารและจัดเก็บเข้าที่";
+    await page.locator("#work_activity").fill(title);
+    await expect(page.locator(".editor-action-bar").getByRole("status")).toContainText("บันทึกในเบราว์เซอร์นี้แล้ว");
+    await page.reload();
+    await expect(page.locator("#work_activity")).toHaveValue(title);
+
+    await forward(page, "ถัดไป").click();
+    await expect(wording).toHaveValue("รายละเอียด WP ที่แก้เอง");
+    await expect(page.getByText(`การวิเคราะห์งานเพื่อความปลอดภัย (JSA): ${title}`, { exact: false })).toBeVisible();
+    await expect(page.getByText("JSA ถูกแก้ไขหลังจากสร้างเอกสารนี้", { exact: true })).toHaveCount(0);
+    await forward(page, "สร้าง PDF").click();
+    await expect(page.getByText(title, { exact: true })).toHaveCount(2);
+    expect(calls.procedure).toBe(1);
+  });
+
   test("outside AI for both: never calls the built-in AI, WP locked to JSA sub-steps", async ({ page }, info) => {
     if (info.project.name === "phone") await page.setViewportSize({ width: 320, height: 720 });
     const calls = await mockApi(page);

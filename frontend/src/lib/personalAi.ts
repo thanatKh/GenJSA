@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { JsaPromptRules } from "./api";
 import { FALLBACK_PROCEDURE } from "./pdf/layout";
 import { jsaFingerprint, jsaStepTitle, type JsaDocument, type ProcedureDocument } from "./schema";
-import { formatThaiDate } from "./thaidate";
+import { jsaReference } from "./procedureReference";
 
 export const detailLevels = ["กระชับ", "มาตรฐาน", "ละเอียด"] as const;
 export type DetailLevel = (typeof detailLevels)[number];
@@ -252,7 +252,7 @@ export function parsePersonalProcedure(
     ...draft,
     header: jsa.header,
     sourceFingerprint: jsaFingerprint(jsa),
-    references: [`${referenceLabel}: ${jsa.header.work_activity.trim()} — ${formatThaiDate(jsa.header.analysis_date)}`],
+    references: [jsaReference(jsa.header, referenceLabel)],
     steps: jsa.steps.map((step, index) => {
       const answered = byNumber.get(index + 1)!;
       // Like procedure_service._sub_steps: a JSA step with sub-steps fixes the

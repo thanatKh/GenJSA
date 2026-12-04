@@ -198,7 +198,9 @@ export function procedureIsStale(jsa: JsaDocument, procedure: ProcedureDocument)
       if (!Array.isArray(saved) || saved.length !== 2) return true;
       // Backups may predate the removal of the project field from JSA headers.
       const header = jsaHeaderSchema.safeParse(saved[0]);
-      return !header.success || JSON.stringify([header.data, saved[1]]) !== current;
+      // The WP title and its linked reference follow the current JSA.
+      return !header.success ||
+        JSON.stringify([{ ...header.data, work_activity: jsa.header.work_activity }, saved[1]]) !== current;
     } catch {
       return true;
     }
