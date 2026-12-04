@@ -133,9 +133,10 @@ test.describe("JSA + Procedure", () => {
 
     await expect(page.getByRole("heading", { name: "ใช้โมเดลภายนอก" })).toBeVisible();
     await expect(page.getByText("ร่างขั้นตอนปฏิบัติงานจาก JSA", { exact: true })).toBeVisible();
-    await expect(page.getByRole("radio", { name: "ละเอียด", exact: true })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "มาตรฐาน", exact: true })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: /แตกขั้นตอน/ })).toHaveCount(0);
     await expect(page.locator("#personal-prompt")).toHaveValue(/1\.1 ขอ Work Permit/);
+    await expect(page.locator("#personal-prompt")).toHaveValue(/ระดับรายละเอียด: มาตรฐาน/);
     await importAnswer(page, "wp-answer.json");
 
     await expect(page.getByRole("heading", { name: "ตรวจทานขั้นตอนปฏิบัติงาน" })).toBeVisible();

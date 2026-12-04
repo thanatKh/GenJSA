@@ -128,14 +128,14 @@ test("answer files show their names and the result of reading and checking", asy
   await expect(page.getByRole("button", { name: "ตรวจคำตอบ" })).toBeVisible();
 });
 
-test("JSA defaults to detailed with sub-steps and remembers changes to both", async ({ page }) => {
+test("JSA defaults to standard detail with sub-steps and remembers changes to both", async ({ page }) => {
   await mockApi(page);
   await fillInput(page);
   await page.getByRole("button", { name: "ใช้โมเดลภายนอก" }).click();
   const target = page.locator("#personal-target");
   const split = page.getByLabel(/แตกขั้นตอนหลักเป็นขั้นตอนย่อย/);
-  const detailed = page.getByRole("radio", { name: "ละเอียด", exact: true });
-  await expect(detailed).toBeChecked();
+  await expect(page.getByRole("radio", { name: "มาตรฐาน", exact: true })).toBeChecked();
+  await expect(page.locator("#personal-prompt")).toHaveValue(/ระดับรายละเอียด: มาตรฐาน/);
   await expect(split).toBeChecked();
   await expect(target).toBeVisible();
   await split.uncheck();

@@ -2,14 +2,24 @@ import { expect, test, type Page } from "@playwright/test";
 import { field, fillInput, forward, mockApi } from "./helpers";
 
 async function prepare(page: Page) {
+  const panel = page.getByRole("region", { name: "1. เตรียมคำสั่ง", exact: true });
+  await expect(panel).toHaveCSS("row-gap", "16px");
   await page.getByLabel("คอมเมนต์ที่ได้รับ").fill("ช่วยปรับข้อความตามรายละเอียดที่ตกลงกัน");
   await page.getByRole("button", { name: "คัดลอกคำสั่ง", exact: true }).click();
-  await page.getByText("ดูคำสั่งที่จะคัดลอก", { exact: true }).click();
+  const status = panel.getByRole("status");
+  await expect(status).not.toBeEmpty();
+  const link = panel.getByRole("link", { name: "ChatGPT" });
+  const preview = panel.getByText("ดูคำสั่งที่จะคัดลอก", { exact: true });
+  const [statusBox, linkBox, previewBox] = await Promise.all([status.boundingBox(), link.boundingBox(), preview.boundingBox()]);
+  expect(linkBox!.y - (statusBox!.y + statusBox!.height)).toBeGreaterThanOrEqual(15);
+  expect(previewBox!.y - (linkBox!.y + linkBox!.height)).toBeGreaterThanOrEqual(15);
+  await preview.click();
   const prompt = await page.getByLabel("คำสั่งแก้ตามคอมเมนต์").inputValue();
   return JSON.parse(prompt.split("\n\n").find((part) => part.startsWith('{"request_id":'))!);
 }
 
-test("JSA review uses manual edits, checks latest text and saves approved changes as a separate job", async ({ page }) => {
+test("JSA review uses manual edits, checks latest text and saves approved changes as a separate job", async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 720 });
   const calls = await mockApi(page);
   await fillInput(page);
   await page.getByRole("button", { name: "สร้างเอกสาร" }).click();
@@ -17,6 +27,7 @@ test("JSA review uses manual edits, checks latest text and saves approved change
   await details.fill("รายละเอียดที่แก้มือก่อนเตรียมคำสั่ง");
   await page.getByRole("button", { name: "แก้ตามคอมเมนต์" }).click();
   const request = await prepare(page);
+  if (isMobile) expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   expect(request.fields).toContainEqual(expect.objectContaining({ id: "1.details", value: "รายละเอียดที่แก้มือก่อนเตรียมคำสั่ง" }));
   expect(request.context).not.toHaveProperty("supervisor");
   await page.getByRole("button", { name: "กลับไปตรวจทาน JSA" }).click();

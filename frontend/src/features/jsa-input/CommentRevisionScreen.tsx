@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Copy } from "lucide-react";
-import { Button, Card, FieldError, Label } from "../../components/ui";
+import { Button, FieldError, Label } from "../../components/ui";
 import { applyRevision, createRevisionRequest, parseRevisionReply, revisionFields, validRevisionValue, type RevisionReply, type RevisionRequest, type RevisionSource } from "../../lib/commentRevision";
 import { MAX_ANSWER_FILE_BYTES } from "../../lib/personalAi";
 import { OutsideAiLinks } from "./OutsideAiLinks";
@@ -16,6 +16,7 @@ export type CommentRevisionDraft = {
 };
 
 const textarea = "w-full min-w-0 rounded-field border border-line bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-navy";
+const panel = "work-panel grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-5";
 
 export function CommentRevisionScreen({ source, draft, onChange, onBack, onSave }: {
   source: RevisionSource;
@@ -117,8 +118,8 @@ export function CommentRevisionScreen({ source, draft, onChange, onBack, onSave 
       </header>
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start">
-        <Card className="grid min-w-0 gap-3">
-          <h2 className="text-lg font-semibold">1. เตรียมคำสั่ง</h2>
+        <section aria-labelledby="revision-prepare-heading" className={panel}>
+          <h2 id="revision-prepare-heading" className="text-lg font-semibold">1. เตรียมคำสั่ง</h2>
           <div>
             <Label htmlFor="revision-comments">คอมเมนต์ที่ได้รับ</Label>
             <textarea id="revision-comments" rows={5} className={textarea} value={draft.comments}
@@ -130,27 +131,29 @@ export function CommentRevisionScreen({ source, draft, onChange, onBack, onSave 
                 setAnswerError("");
                 onChange({ comments: event.target.value, answer: draft.answer });
               }} />
+            <p className="mt-2 text-sm text-muted">คำสั่งรวมคอมเมนต์และเนื้อหาเอกสาร ตรวจข้อมูลก่อนนำไปวางในโมเดลภายนอก</p>
           </div>
-          <p className="text-sm text-muted">คำสั่งรวมคอมเมนต์และเนื้อหาเอกสาร ตรวจข้อมูลก่อนนำไปวางในโมเดลภายนอก</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" disabled={!draft.comments.trim()} onClick={() => void prepare()}>
-              <Copy className="size-4" aria-hidden="true" /> คัดลอกคำสั่ง
-            </Button>
-            {draft.request ? <Button type="button" variant="ghost" onClick={() => void prepare(true)}>คัดลอกจากฉบับล่าสุด</Button> : null}
+          <div className="grid min-w-0 gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" disabled={!draft.comments.trim()} onClick={() => void prepare()}>
+                <Copy className="size-4" aria-hidden="true" /> คัดลอกคำสั่ง
+              </Button>
+              {draft.request ? <Button type="button" variant="ghost" onClick={() => void prepare(true)}>คัดลอกจากฉบับล่าสุด</Button> : null}
+            </div>
+            <p role="status" className={copyStatus ? "text-sm text-muted" : "sr-only"}>{copyStatus}</p>
           </div>
           <div className="flex flex-wrap gap-2"><OutsideAiLinks /></div>
-          <p role="status" className={copyStatus ? "text-sm text-muted" : "sr-only"}>{copyStatus}</p>
           {draft.request ? (
-            <details>
+            <details className="border-t border-line pt-3">
               <summary className="cursor-pointer text-sm text-navy">ดูคำสั่งที่จะคัดลอก</summary>
               <textarea aria-label="คำสั่งแก้ตามคอมเมนต์" readOnly rows={5} className={`${textarea} mt-2`} value={draft.request.prompt} />
             </details>
           ) : null}
-        </Card>
+        </section>
 
-        <Card className="grid min-w-0 gap-3">
-          <h2 className="text-lg font-semibold">2. นำคำตอบกลับมา</h2>
-          <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); check(draft.answer); }}>
+        <section aria-labelledby="revision-receive-heading" className={panel}>
+          <h2 id="revision-receive-heading" className="text-lg font-semibold">2. นำคำตอบกลับมา</h2>
+          <form className="grid min-w-0 gap-4" onSubmit={(event) => { event.preventDefault(); check(draft.answer); }}>
             <div>
               <Label htmlFor="revision-answer">คำตอบจากโมเดล</Label>
               <textarea ref={answerField} id="revision-answer" rows={5} className={textarea} value={draft.answer}
@@ -176,12 +179,12 @@ export function CommentRevisionScreen({ source, draft, onChange, onBack, onSave 
             </label>
             <div><Button type="submit" disabled={!draft.request || !draft.answer.trim() || reading}>ตรวจข้อเสนอ</Button></div>
           </form>
-        </Card>
+        </section>
       </div>
 
       {draft.reply ? (
-        <Card className="grid min-w-0 gap-4">
-          <h2 ref={nextReview} tabIndex={-1} className="text-lg font-semibold">3. เลือกข้อที่จะแก้</h2>
+        <section aria-labelledby="revision-review-heading" className={panel}>
+          <h2 id="revision-review-heading" ref={nextReview} tabIndex={-1} className="text-lg font-semibold">3. เลือกข้อที่จะแก้</h2>
           {structureChanged ? <FieldError>โครงสร้างเอกสารเปลี่ยนไป กรุณาคัดลอกจากฉบับล่าสุดแล้วขอข้อเสนอใหม่</FieldError> : null}
           {draft.reply.unresolved.length ? (
             <div className="rounded-field border border-line bg-raised p-3">
@@ -239,7 +242,7 @@ export function CommentRevisionScreen({ source, draft, onChange, onBack, onSave 
             </Button>
             <p className="text-sm text-muted">เลือกแล้ว {selected.size} รายการ · เก็บฉบับเดิมไว้ในประวัติ</p>
           </div>
-        </Card>
+        </section>
       ) : null}
     </section>
   );
