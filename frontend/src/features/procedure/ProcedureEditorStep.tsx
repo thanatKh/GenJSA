@@ -55,6 +55,7 @@ export function ProcedureEditorStep({
   onContinue,
   onBack,
   onRegenerate,
+  onRevise,
   stale,
   error,
   jsa,
@@ -81,6 +82,7 @@ export function ProcedureEditorStep({
   // request and the parent takes it from there.
   /** Draft the whole procedure again from the current JSA */
   onRegenerate: () => void;
+  onRevise?: () => void;
   /** The JSA's steps changed after this procedure was generated */
   stale: boolean;
   error: string | null;
@@ -237,6 +239,10 @@ export function ProcedureEditorStep({
     <section>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h1 className="text-2xl font-semibold sm:text-[1.75rem] text-navy">ตรวจทานขั้นตอนปฏิบัติงาน</h1>
+        {onRevise ? <Button type="button" size="sm" variant="outline" onClick={() => {
+          flushTools();
+          onRevise();
+        }}>แก้ตามคอมเมนต์</Button> : null}
       </div>
       <p className="mt-1.5 text-muted">
         เทียบแต่ละขั้นตอนกับ JSA ที่ตรวจทานแล้ว เช็กว่ามาตรการควบคุมและจุดตรวจสำคัญระบุไว้ครบก่อนสร้างเอกสาร

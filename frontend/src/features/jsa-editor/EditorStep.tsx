@@ -89,8 +89,10 @@ export function EditorStep({
   onCompanyLogoChange,
   saveState,
   onDuplicate,
+  onRevise,
 }: {
   onDuplicate?: () => Promise<void>;
+  onRevise?: () => void;
   doc: JsaDocument;
   onChange: (next: JsaDocument) => void;
   /** Browser-only, beside the document rather than in it — see useCompanyLogo.ts */
@@ -333,6 +335,7 @@ export function EditorStep({
           ตรวจทานและแก้ไข
         </h1>
         <div className="flex flex-wrap items-center gap-2">
+          {onRevise ? <Button type="button" size="sm" variant="outline" onClick={onRevise}>แก้ตามคอมเมนต์</Button> : null}
           {onDuplicate ? <DuplicateButton action={onDuplicate} /> : null}
 
         </div>

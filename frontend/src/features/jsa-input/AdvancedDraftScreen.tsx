@@ -5,6 +5,7 @@ import { useFlash } from "../../lib/useFlash";
 import { buildPersonalProcedurePrompt, buildPersonalPrompt, detailLevels, MAX_ANSWER_FILE_BYTES, MAX_SUB_STEPS, type DetailLevel } from "../../lib/personalAi";
 import { advancedDraft, type AdvancedKind } from "../../store";
 import type { JsaPromptRules } from "../../lib/api";
+import { OutsideAiLinks } from "./OutsideAiLinks";
 
 const textAreaClass = "block w-full min-w-0 resize-y rounded-lg border border-line bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-navy";
 const panelClass = "work-panel grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 p-3.5 sm:p-4";
@@ -19,23 +20,6 @@ type AnswerFile = { name: string; state: keyof typeof fileMessages; detail?: str
 
 type PreviewStep = { no: number; procedure: string; hazards?: unknown[]; sub_steps?: { hazards?: unknown[]; action?: string }[] };
 type PreviewDraft = { steps: PreviewStep[]; work_activity?: string; header?: { work_activity: string } };
-
-/** The outside AIs the prompt is written for, opened in a new tab so this
- * page — and everything typed on it — stays where it is. On a phone with the
- * app installed, these addresses usually open the app. */
-const OUTSIDE_AIS = [
-  { name: "ChatGPT", href: "https://chatgpt.com/" },
-  { name: "Claude", href: "https://claude.ai/new" },
-  { name: "Gemini", href: "https://gemini.google.com/app" },
-] as const;
-
-function AiLink({ name, href }: { name: string; href: string }) {
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="press inline-flex min-h-11 items-center rounded-full border border-line px-2.5 text-sm font-medium text-navy hover:bg-navy-soft lg:pointer-fine:min-h-9">
-      {name}
-    </a>
-  );
-}
 
 /** One preview line's note: a JSA step's hazards (or its sub-steps and
  * theirs), a WP step's sub-steps */
@@ -308,7 +292,7 @@ export function AdvancedDraftScreen<T extends PreviewDraft>({ kind, includesWp =
                 aria-label="ไปที่ช่องคำตอบ" onClick={() => answerHeading.current?.focus()}>ช่องคำตอบ</button>
             </p>
             <div className="flex flex-wrap items-center gap-1.5">
-              {OUTSIDE_AIS.map((ai) => <AiLink key={ai.name} {...ai} />)}
+              <OutsideAiLinks />
             </div>
             {/* The prompt itself, closed by default: the copy button is what most
                 people need, but the text stays one tap away so anyone can check

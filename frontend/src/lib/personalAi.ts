@@ -147,7 +147,7 @@ function describePath(path: PropertyKey[]): string {
   return [step.length ? ` ขั้นตอน ${step.join(".")}` : "", field ? ` ${step.length ? "· " : ""}${field}` : ""].join("");
 }
 
-function parseDraft<T>(answer: string, schema: z.ZodType<T>): T {
+export function parseDraft<T>(answer: string, schema: z.ZodType<T>): T {
   if (answer.length > 250_000) throw new Error("คำตอบยาวเกินไป กรุณาขอให้ AI ตอบกระชับขึ้น");
   const trimmed = answer.replace(/^\uFEFF/, "").trim();
   const fenced = [...trimmed.matchAll(/```(?:json)?[ \t]*\r?\n([\s\S]*?)```/gi)];

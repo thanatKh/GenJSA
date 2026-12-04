@@ -15,6 +15,7 @@ import { PROCEDURE_STAGES } from "./features/jsa-input/generatingStages";
 import { HistoryList } from "./features/jsa-input/HistoryList";
 import { InputStep } from "./features/jsa-input/InputStep";
 import { AdvancedDraftScreen } from "./features/jsa-input/AdvancedDraftScreen";
+import { CommentRevisionScreen, type CommentRevisionDraft } from "./features/jsa-input/CommentRevisionScreen";
 import { PdfStep } from "./features/pdf-view/PdfStep";
 import { ProcedureEditorStep } from "./features/procedure/ProcedureEditorStep";
 import { ProcedurePdfStep } from "./features/procedure/ProcedurePdfStep";
@@ -81,7 +82,7 @@ function buildBlankDocument(
 // procedure is drafted from the JSA once it has been reviewed, and 4 delivers
 // both documents). Stage 2 is the JSA track's last page only; its procedure
 // card moves a job onto the other track.
-type Stage = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+type Stage = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 /** What <main> actually renders, computed once from (stage, doc, procedure,
  * busy, procedureBusy) instead of re-derived at each of 7 separate JSX
@@ -106,6 +107,8 @@ type View =
   | { kind: "input" }
   | { kind: "advancedInput" }
   | { kind: "advancedProcedure"; doc: JsaDocument }
+  | { kind: "revisionJsa"; doc: JsaDocument }
+  | { kind: "revisionWp"; doc: JsaDocument; procedure: ProcedureDocument }
   | { kind: "editing"; doc: JsaDocument }
   | { kind: "procedureGenerating"; doc: JsaDocument; heading: string }
   | { kind: "pdf"; doc: JsaDocument }
@@ -121,6 +124,8 @@ function computeView(
   if (stage === 0) return { kind: "input" };
   if (stage === 5) return { kind: "advancedInput" };
   if (stage === 6) return doc && !procedure ? { kind: "advancedProcedure", doc } : null;
+  if (stage === 7) return doc ? { kind: "revisionJsa", doc } : null;
+  if (stage === 8) return doc && procedure ? { kind: "revisionWp", doc, procedure } : null;
   if (stage === 1) {
     if (!doc) return null;
     // JSA + Procedure's first draft, started by the editor's ถัดไป
@@ -158,6 +163,7 @@ export default function App() {
     };
   }, []);
   const [stage, setStage] = useState<Stage>(0);
+  const [revision, setRevision] = useState<{ key: string; draft: CommentRevisionDraft } | null>(null);
   const scrollScope = useRef(0);
   const [doc, setDoc] = useState<JsaDocument | null>(() => docDraft.load());
   const [storedProcedure, setProcedure] = useState<ProcedureDocument | null>(() =>
@@ -588,7 +594,7 @@ export default function App() {
   const view = computeView(stage, doc, procedure, procedureBusy);
   const hasView = view !== null;
   useEffect(() => {
-    if (stage === 6 && !hasView) setStage(doc ? 1 : 0);
+    if (stage >= 6 && !hasView) setStage(doc ? 1 : 0);
   }, [stage, hasView, doc]);
   const withProcedure = mode === "procedure";
 
@@ -600,6 +606,8 @@ export default function App() {
   const { rememberScroll, clearScrollPositions } = usePageHeading(mainRef, appName, screen);
   // Browser Back/Forward (and the phone's Back gesture) follow the screens.
   const goto = useStageHistory(stage, setStage, rememberScroll);
+  const revisionKey = `${historyId}:${stage}`;
+  const revisionDraft = revision?.key === revisionKey ? revision.draft : { comments: "", answer: "" };
 
   return (
     <div className="min-h-dvh flex flex-col bg-workspace">
@@ -640,7 +648,7 @@ export default function App() {
         {/* Mount the next screen and its Stepper together. The outgoing
             screen is removed immediately, so its controls never overlap. */}
           <motion.div key={view?.kind === "advancedInput" ? "input" : view?.kind ?? "none"} variants={screenFade} initial="initial" animate="animate">
-            {stage !== 0 && stage !== 5 && view ? (
+            {stage !== 0 && stage !== 5 && stage < 7 && view ? (
               <div className={stage === 1 ? undefined : "mx-auto max-w-[45rem]"}>
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div key={withProcedure ? "procedure" : "jsa"} {...fadeSwap}>
@@ -707,6 +715,33 @@ export default function App() {
               </div>
             ) : null}
 
+            {view?.kind === "revisionJsa" || view?.kind === "revisionWp" ? (
+              <CommentRevisionScreen
+                source={view.kind === "revisionWp"
+                  ? { kind: "wp", doc: view.doc, procedure: view.procedure }
+                  : { kind: "jsa", doc: view.doc }}
+                draft={revisionDraft}
+                onChange={(draft) => setRevision({ key: revisionKey, draft })}
+                onBack={() => goto(view.kind === "revisionWp" ? 3 : 1)}
+                onSave={async (result) => {
+                  if (!historyId) throw new Error("เปิดงานจากประวัติแล้วลองบันทึกอีกครั้ง");
+                  const selected = activeHistory.current;
+                  const target = result.kind === "wp" ? 3 : 1;
+                  const linkedProcedure = result.kind === "wp" ? result.procedure : procedure;
+                  const { duplicateJob } = await import("./lib/backup");
+                  const copy = await duplicateJob({
+                    id: historyId,
+                    savedAt: Date.now(),
+                    doc: result.doc,
+                    ...(linkedProcedure ? { procedure: linkedProcedure } : {}),
+                  }, true);
+                  if (activeHistory.current !== selected) return;
+                  setRevision(null);
+                  openHistoryEntry(copy, target);
+                }}
+              />
+            ) : null}
+
             {view?.kind === "editing" ? (
               <EditorStep
                 doc={view.doc}
@@ -717,6 +752,7 @@ export default function App() {
                   openHistoryEntry(copy, 1);
                 }}
                 onChange={setDoc}
+                onRevise={historyId ? () => goto(7) : undefined}
                 companyLogo={companyLogo}
                 onCompanyLogoChange={setCompanyLogo}
                 saveState={saveState}
@@ -771,6 +807,7 @@ export default function App() {
                   procedure={view.procedure}
                   jsa={doc}
                   onChange={updateProcedure}
+                  onRevise={historyId ? () => goto(8) : undefined}
                   photos={photos}
                   onPhotoChange={updatePhoto}
                   onStepPhotosReplace={replaceStepPhotos}
