@@ -216,6 +216,9 @@ export const PHOTO_JPEG_QUALITY = 0.88;
 
 const MM_PER_PT = 0.352777778;
 
+/** WP sub-step body starts this far to the right of its number in both exports. */
+export const PROCEDURE_SUB_STEP_HANGING_MM = 10;
+
 export function mmToPt(mm: number): number {
   return mm / MM_PER_PT;
 }

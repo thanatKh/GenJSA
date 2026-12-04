@@ -213,12 +213,13 @@ export async function createEngine(
     size: number,
     marker?: string,
     justifyWrapped = false,
+    minMarkerIndent = 0,
   ): Line[] => {
     const clean = (text ?? "").trim();
     if (!clean) return [];
 
     setFont(weight, size);
-    const markerW = marker ? doc.getTextWidth(marker) + mmToPt(1.4) : 0;
+    const markerW = marker ? Math.max(doc.getTextWidth(marker) + mmToPt(1.4), minMarkerIndent) : 0;
     const paragraphs = justifyWrapped ? clean.split(/\r?\n/) : [clean];
     return paragraphs.flatMap((paragraph, paragraphIndex) => {
       const parts = splitLines(paragraph, Math.max(width - markerW, 10));

@@ -25,6 +25,7 @@ import {
   FALLBACK_DOCUMENT,
   FALLBACK_LAYOUT,
   FALLBACK_PROCEDURE,
+  PROCEDURE_SUB_STEP_HANGING_MM,
   mmToPt,
   type CompanyMeta,
   type DocumentMeta,
@@ -81,6 +82,7 @@ export async function buildProcedurePdf(
   // are in mm so they hold at any body_pt
   const stepIndent = mmToPt(6);
   const subIndent = mmToPt(14);
+  const subStepHanging = mmToPt(PROCEDURE_SUB_STEP_HANGING_MM);
   const sectionGap = mmToPt(4);
   const blockGap = mmToPt(2);
   // Before each step after the first: clearly more than the line gap inside
@@ -498,6 +500,7 @@ export async function buildProcedurePdf(
         L.font.body_pt,
         `${step.no}.${sub.no}`,
         true,
+        subStepHanging,
       ),
     );
     const subPhotos = step.sub_steps.map((sub) => photos[photoKey(step.no, sub.no)]);

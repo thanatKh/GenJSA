@@ -33,6 +33,7 @@ import {
   FALLBACK_DOCUMENT,
   FALLBACK_LAYOUT,
   FALLBACK_PROCEDURE,
+  PROCEDURE_SUB_STEP_HANGING_MM,
   photoKey,
   type CompanyMeta,
   type DocumentMeta,
@@ -208,7 +209,8 @@ export async function buildProcedureDocx(
   const font = { ascii: L.font.family, hAnsi: L.font.family, cs: L.font.family, eastAsia: L.font.family };
   const LIST = "procedure";
   const BULLETS = "procedure-bullets";
-  const subTextLeft = markerIndent("1.1", subIndent).left;
+  const subStepHanging = mm(PROCEDURE_SUB_STEP_HANGING_MM);
+  const subTextLeft = subIndent + subStepHanging;
 
   const numbering = {
     config: [
@@ -217,7 +219,10 @@ export async function buildProcedureDocx(
         levels: [
           { level: 0, format: LevelFormat.DECIMAL, text: "%1.", style: { paragraph: { indent: markerIndent("1.") } } },
           { level: 1, format: LevelFormat.DECIMAL, text: "%2.", style: { paragraph: { indent: markerIndent("1.", stepIndent) } } },
-          { level: 2, format: LevelFormat.DECIMAL, text: "%2.%3", style: { paragraph: { indent: markerIndent("1.1", subIndent) } } },
+          {
+            level: 2, format: LevelFormat.DECIMAL, text: "%2.%3",
+            style: { paragraph: { leftTabStop: subTextLeft, indent: { left: subTextLeft, hanging: subStepHanging } } },
+          },
         ],
       },
       {
