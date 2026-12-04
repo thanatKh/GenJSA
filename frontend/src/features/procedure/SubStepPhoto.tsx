@@ -6,8 +6,8 @@
  * onto the sub-step's row, and Ctrl-V into the sub-step's text box — only
  * when the clipboard holds an image; a normal text paste is left alone.
  * Pasting into the text box (rather than a separate drop zone, as when photos
- * were per main step) means the paste always lands on the sub-step being
- * edited, with nothing extra on screen per row.
+ * were per main step) targets the sub-step being edited. Main steps have
+ * their own focusable photo slot for pasting an overview image.
  *
  * Photos are downscaled on the way in (lib/photo.ts), then persisted in
  * IndexedDB (lib/photoStore.ts) so an accidental refresh on a phone mid-review
@@ -35,7 +35,7 @@ export function PhotoHint({ note }: { note?: string }) {
     <p className="mt-1 text-sm text-muted">
       แนบรูปได้ที่หัวข้อและทุกขั้นตอนย่อย
       <span className="hidden pointer-fine:inline">
-        {" "}ด้วยปุ่มรูปภาพ ลากรูปมาวาง หรือวาง (Ctrl+V) ในช่องข้อความ
+        {" "}เลือกไฟล์ ลากรูปมาวาง หรือคลิกช่องรูปของหัวข้อหรือช่องข้อความขั้นตอนย่อย แล้วกด Ctrl+V (Mac ใช้ ⌘V)
       </span>
       {note ? ` (${note})` : null}
     </p>
@@ -76,7 +76,8 @@ export function PhotoButton({
 /** The photo slot of a main step's own heading ("1.", "2.1") — the overview
  * picture for the whole step, above its sub-steps. Keyed photoKey(step, 0).
  * Empty: a text button (the sub-steps' icon buttons sit in a row of their own,
- * this one has no row), also a drop target. Filled: the preview with ลบรูปภาพ. */
+ * this one has no row), plus a focusable target for paste and drop.
+ * Filled: the preview with ลบรูปภาพ. */
 export function StepPhotoSlot({
   label,
   photo,
@@ -93,7 +94,11 @@ export function StepPhotoSlot({
   return (
     <div
       {...input.dropProps(setDragging)}
-      className={`mt-1 rounded-field transition-colors ${dragging ? "bg-navy-soft" : ""}`}
+      onPaste={input.onPaste}
+      tabIndex={0}
+      role="group"
+      aria-label={`ช่องรูปภาพประกอบหัวข้อ ${label}`}
+      className={`mt-1 rounded-field transition-colors focus:outline-2 focus:outline-offset-2 focus:outline-ring ${dragging ? "bg-navy-soft" : ""}`}
     >
       <AnimatePresence initial={false}>
         {photo ? (
@@ -123,6 +128,9 @@ export function StepPhotoSlot({
           เพิ่มรูปภาพประกอบหัวข้อ {label}
         </Button>
       )}
+      <span className="hidden text-xs text-muted pointer-fine:inline">
+        คลิกที่นี่แล้วกด Ctrl+V / ⌘V
+      </span>
       <FieldError>{input.error}</FieldError>
       {input.fileInput}
     </div>

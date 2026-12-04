@@ -86,6 +86,46 @@ test("the mobile editors keep save feedback above the keyboard and fit a wide ph
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
+test("pasting a clipboard image attaches it to the focused WP heading or sub-step", async ({ page, context, isMobile }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await mockApi(page);
+  await fillInput(page, "JSA + Procedure");
+  await page.getByRole("button", { name: "สร้างเอกสาร" }).click();
+  await page.getByRole("button", { name: "ถัดไป", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /AI ในระบบ/ }).click();
+  await expect(page.getByRole("heading", { name: "ตรวจทานขั้นตอนปฏิบัติงาน" })).toBeVisible();
+
+  await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 16;
+    canvas.getContext("2d")!.fillRect(0, 0, 32, 16);
+    const image = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not create a clipboard image")));
+    });
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": image })]);
+  });
+
+  const headingPhotoSlot = page.getByRole("group", { name: "ช่องรูปภาพประกอบหัวข้อ 1", exact: true });
+  if (isMobile) await headingPhotoSlot.focus();
+  else await headingPhotoSlot.getByText("คลิกที่นี่แล้วกด Ctrl+V / ⌘V").click();
+  await expect(headingPhotoSlot).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(headingPhotoSlot.getByRole("img", { name: "รูปภาพประกอบหัวข้อ 1", exact: true })).toBeVisible();
+
+  const subStep = page.getByRole("textbox", { name: "ขั้นตอนย่อยที่ 1.1", exact: true });
+  await subStep.focus();
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(page.getByRole("img", { name: "รูปภาพประกอบขั้นตอนย่อยที่ 1.1", exact: true })).toBeVisible();
+  await expect(subStep).toHaveValue("วิธีปฏิบัติ 1.1");
+  await expect(page.getByRole("img", { name: "รูปภาพประกอบขั้นตอนย่อยที่ 1.2", exact: true })).toHaveCount(0);
+
+  await page.evaluate(() => navigator.clipboard.writeText("ข้อความจากคลิปบอร์ด"));
+  await subStep.selectText();
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(subStep).toHaveValue("ข้อความจากคลิปบอร์ด");
+});
+
 test("split a step: its hazards move to x.1 and the title waits to be filled", async ({ page }) => {
   await openDraftedJsa(page);
   await page.locator("#jsa-step-1").getByRole("button", { name: "แบ่งเป็นขั้นตอนย่อย" }).locator("visible=true").click();

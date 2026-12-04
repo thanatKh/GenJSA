@@ -1,6 +1,6 @@
 /* Every way a photo can arrive for one sub-step — file picker, drop, paste —
  * funnelled through one decode/resize, one busy flag and one error message.
- * Used by ProcedureEditorStep's SubStepItem; the buttons it drives live in
+ * Used by both main steps and sub-steps; the buttons it drives live in
  * SubStepPhoto.tsx (see its header for the three ways in). */
 
 import { useRef, useState } from "react";
@@ -64,7 +64,7 @@ export function usePhotoInput(onChange: (photo: StepPhoto | null) => void) {
         void accept(fileFrom(event.dataTransfer));
       },
     }),
-    /** Paste handler for the sub-step's text box: only takes over when the
+    /** Paste handler for the photo slot or sub-step row: takes over when the
      * clipboard actually carries a file, so typing and text pastes behave
      * exactly as before. */
     onPaste: (event: React.ClipboardEvent) => {

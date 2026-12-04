@@ -529,6 +529,7 @@ export function SubStepItem({
       layout="position"
       {...listItem}
       {...input.dropProps(setDragging)}
+      onPaste={input.onPaste}
       className={`grid grid-cols-[auto_1fr_auto] items-start gap-2 border-t border-line pt-3 transition-colors ${
         dragging ? "rounded-field bg-navy-soft" : ""
       }`}
@@ -546,7 +547,6 @@ export function SubStepItem({
           placeholder="รายละเอียดขั้นตอนย่อย"
           aria-label={`ขั้นตอนย่อยที่ ${label}`}
           onChange={(event) => onTextChange(event.target.value)}
-          onPaste={input.onPaste}
         />
         <AnimatePresence initial={false}>
           {photo ? (
