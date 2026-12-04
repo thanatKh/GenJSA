@@ -23,7 +23,7 @@ function terminology(rules?: JsaPromptRules) {
     `- เขียน "${use}"${insteadOf.length ? ` ห้ามใช้ ${insteadOf.map((word) => `"${word}"`).join(" หรือ ")}` : ""}`).join("\n")}`;
 }
 
-function answerAsFile(fileName: string) {
+export function answerAsFile(fileName: string) {
   return `ส่งคำตอบเป็นไฟล์ให้ดาวน์โหลด ชื่อ ${fileName} เนื้อหาในไฟล์เป็น JSON ล้วน (UTF-8) ไม่มีข้อความอื่นปน และไม่ต้องแสดง JSON ซ้ำในแชต หากสร้างไฟล์ไม่ได้ ให้ตอบ JSON ทั้งชุดในกล่องโค้ดเดียวแทน`;
 }
 
@@ -72,17 +72,30 @@ export function buildPersonalPrompt(
   /** Its optional rough total of sub-steps */
   subStepTarget?: number,
 ) {
+  const hazards = [
+    { hazard: "อันตรายข้อแรก", controls: ["มาตรการของข้อแรก"] },
+    { hazard: "อันตรายอีกข้อ", controls: ["มาตรการของอีกข้อ"] },
+  ];
+  const mainStep = { procedure: "ขั้นตอนหลัก", details: "รายละเอียดงาน", hazards, sub_steps: [] };
+  const steps = splitSubSteps ? [mainStep, {
+    procedure: "ขั้นตอนหลักที่แบ่งย่อย",
+    details: "",
+    hazards: [],
+    sub_steps: [{ procedure: "ขั้นตอนย่อย", details: "รายละเอียดงาน", hazards }],
+  }] : [mainStep];
   return [
     "ร่างการวิเคราะห์งานเพื่อความปลอดภัย (JSA) ภาษาไทยสำหรับให้ผู้รับผิดชอบตรวจทาน",
     `ระดับรายละเอียด: ${level} โดยยังคงอันตรายและมาตรการสำคัญครบถ้วน`,
-    splitSubSteps ? splitRequest(subStepTarget) : "",
     // The same rules the built-in AI follows (prompts/jsa-rules.md)
     rules?.prompts?.jsa || fallbackJsaRules(rules),
+    splitSubSteps
+      ? splitRequest(subStepTarget)
+      : "ร่างเป็นขั้นตอนหลักเท่านั้น ให้ sub_steps เป็น [] ทุกขั้นตอน และใส่อันตรายกับมาตรการในขั้นตอนหลักนั้น",
     "# สิ่งที่ต้องตอบ",
     "ตอบเป็น JSON หนึ่ง object เท่านั้น ไม่ต้องใส่ข้อมูลหัวเอกสาร ใช้โครงสร้างนี้",
     "ในฟิลด์ procedure ให้ใส่เฉพาะชื่อขั้นตอน ทั้งขั้นตอนหลักและขั้นตอนย่อยไม่ต้องขึ้นต้นด้วยเลขข้อ เช่น 1. หรือ 1.1 ระบบใส่เลขจากลำดับให้อัตโนมัติ",
     answerAsFile(answerFileNames.jsa),
-    '{"work_activity":"ชื่องาน","steps":[{"procedure":"ขั้นตอนที่ไม่แบ่งย่อย","details":"รายละเอียดงาน","hazards":[{"hazard":"อันตรายข้อแรก","controls":["มาตรการของข้อแรก"]},{"hazard":"อันตรายอีกข้อ","controls":["มาตรการของอีกข้อ"]}],"sub_steps":[]},{"procedure":"ขั้นตอนหลักที่แบ่งย่อย","details":"","hazards":[],"sub_steps":[{"procedure":"ขั้นตอนย่อย","details":"รายละเอียดงาน","hazards":[{"hazard":"อันตรายของขั้นตอนย่อย","controls":["มาตรการ"]}]}]}],"assumptions":["ข้อมูลที่ต้องยืนยัน"]}',
+    JSON.stringify({ work_activity: "ชื่องาน", steps, assumptions: ["ข้อมูลที่ต้องยืนยัน"] }),
     `# รายละเอียดงาน\n${description.trim()}`,
     instructions.trim() && `# คำขอเพิ่มเติม\n${instructions.trim()}`,
   ].filter(Boolean).join("\n\n");

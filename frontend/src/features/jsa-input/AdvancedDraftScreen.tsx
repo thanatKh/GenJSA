@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Copy, FileUp } from "lucide-react";
+import { ArrowLeft, Copy } from "lucide-react";
 import { Button, Disclosure, FieldError, Input, Label, Reveal } from "../../components/ui";
 import { useFlash } from "../../lib/useFlash";
 import { buildPersonalProcedurePrompt, buildPersonalPrompt, detailLevels, MAX_ANSWER_FILE_BYTES, MAX_SUB_STEPS, type DetailLevel } from "../../lib/personalAi";
 import { advancedDraft, type AdvancedKind } from "../../store";
 import type { JsaPromptRules } from "../../lib/api";
 import { OutsideAiLinks } from "./OutsideAiLinks";
+import { AnswerFilePicker } from "./AnswerFilePicker";
+import { outsideAiColumns, outsideAiPanel as panelClass, outsideAiScreen, outsideAiTextarea as textAreaClass } from "./outsideAiLayout";
+import { useAnswerFileDrop } from "./useAnswerFileDrop";
 
-const textAreaClass = "block w-full min-w-0 resize-y rounded-lg border border-line bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-navy";
-const panelClass = "work-panel grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 p-3.5 sm:p-4";
 const DEFAULT_DETAIL: DetailLevel = "มาตรฐาน";
+const DEFAULT_SPLIT = false;
 const fileMessages = {
   reading: "กำลังอ่านไฟล์",
   valid: "ตรวจรูปแบบผ่าน",
@@ -43,7 +45,6 @@ export function AdvancedDraftScreen<T extends PreviewDraft>({ kind, includesWp =
   /** config/jsa-rules.yaml's lists (the WP prompt uses only its terminology). */
   jsaRules?: JsaPromptRules;
 }) {
-  const defaultSplit = kind === "jsa";
   const draftingJsaForWp = kind === "jsa" && includesWp;
   const subtitle = kind === "wp"
     ? "ร่างขั้นตอนปฏิบัติงานจาก JSA"
@@ -52,7 +53,7 @@ export function AdvancedDraftScreen<T extends PreviewDraft>({ kind, includesWp =
     const value = advancedDraft.load(kind, scope);
     if (!value) return null;
     const hasEdits = value.work !== value.source || value.answer.trim() || value.previousAnswer?.trim() || value.instructions.trim() ||
-      value.level !== DEFAULT_DETAIL || value.split !== defaultSplit || value.target;
+      value.level !== DEFAULT_DETAIL || value.split !== DEFAULT_SPLIT || value.target;
     return value.source === description || hasEdits ? value : null;
   });
   const [source, setSource] = useState(saved?.source ?? description);
@@ -60,7 +61,7 @@ export function AdvancedDraftScreen<T extends PreviewDraft>({ kind, includesWp =
   const [work, setWork] = useState(saved?.work ?? description);
   const [instructions, setInstructions] = useState(saved?.instructions ?? "");
   const [instructionsOpen, setInstructionsOpen] = useState(() => !!saved?.instructions.trim());
-  const [split, setSplit] = useState(saved?.split ?? defaultSplit);
+  const [split, setSplit] = useState(saved?.split ?? DEFAULT_SPLIT);
   const [target, setTarget] = useState(saved?.target ?? "");
   const [answer, setAnswer] = useState(saved?.answer ?? "");
   const [previousAnswer, setPreviousAnswer] = useState(saved?.previousAnswer ?? "");
@@ -90,11 +91,9 @@ export function AdvancedDraftScreen<T extends PreviewDraft>({ kind, includesWp =
   const promptField = useRef<HTMLTextAreaElement>(null);
   const answerHeading = useRef<HTMLHeadingElement>(null);
   const answerField = useRef<HTMLTextAreaElement>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
   const [answerFile, setAnswerFile] = useState<AnswerFile | null>(null);
   const fileReadVersion = useRef(0);
   const displayedAnswerVersion = fileReadVersion.current;
-  const [dragging, setDragging] = useState(false);
   // The rough sub-step total (only with split). Main steps the user listed
   // as "1." / "2)" — not "1.1" — cap it: each takes at most MAX_SUB_STEPS
   const targetNumber = /^\d{1,4}$/.test(target.trim()) && Number(target) > 0 ? Number(target) : undefined;
@@ -184,8 +183,10 @@ export function AdvancedDraftScreen<T extends PreviewDraft>({ kind, includesWp =
     }
   };
 
+  const { dragging, dropProps } = useAnswerFileDrop((file) => void readFile(file), sourceChanged);
+
   return (
-    <section className="mx-auto grid min-w-0 max-w-[45rem] grid-cols-[minmax(0,1fr)] gap-3 lg:max-w-[70rem] lg:gap-4">
+    <section className={outsideAiScreen}>
       <header>
         <Button type="button" variant="ghost" size="sm" onClick={onBack} className="-ms-2 mb-1 min-h-11 lg:pointer-fine:min-h-7">
           <ArrowLeft className="size-4" aria-hidden="true" />
@@ -214,7 +215,7 @@ export function AdvancedDraftScreen<T extends PreviewDraft>({ kind, includesWp =
           </div>
         </section>
       </Reveal>
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-4">
+      <div className={outsideAiColumns}>
         <section aria-labelledby="personal-prompt-heading" className={panelClass}>
           <h2 id="personal-prompt-heading" className="text-lg font-semibold text-ink">1. เตรียมคำสั่ง</h2>
           <div>
@@ -315,37 +316,10 @@ export function AdvancedDraftScreen<T extends PreviewDraft>({ kind, includesWp =
             event.preventDefault();
             if (answer.trim() && answerFile?.state !== "reading") check(answer);
           }}
-          onDragOver={(event) => {
-            if (!event.dataTransfer.types.includes("Files")) return;
-            event.preventDefault();
-            if (!sourceChanged) setDragging(true);
-          }}
-          onDragLeave={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
-          }}
-          onDrop={(event) => {
-            const file = event.dataTransfer.files[0];
-            if (!file) return;
-            event.preventDefault();
-            setDragging(false);
-            if (!sourceChanged) void readFile(file);
-          }}>
+          {...dropProps}>
           <h2 id="personal-import-heading" ref={answerHeading} tabIndex={-1} className="text-lg font-semibold text-ink">2. นำคำตอบกลับมา</h2>
           <div className="grid min-w-0 gap-2">
-            <button
-              type="button"
-              disabled={sourceChanged}
-              aria-labelledby="personal-file-label"
-              aria-describedby="personal-file-hint"
-              onClick={() => fileInput.current?.click()}
-              className={`grid min-h-28 w-full content-center justify-items-center gap-1 rounded-xl border-2 border-dashed px-4 py-3 text-center text-navy focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2 disabled:opacity-50 ${dragging ? "border-navy bg-navy-soft" : "border-navy/45 bg-navy-soft/50 enabled:cursor-pointer enabled:hover:border-navy enabled:hover:bg-navy-soft"}`}
-            >
-              <FileUp className="size-6" aria-hidden="true" />
-              <span id="personal-file-label" className="text-sm font-semibold">เลือกไฟล์คำตอบ</span>
-              <span id="personal-file-hint" className="text-xs text-muted">
-                .json หรือ .txt<span className="hidden pointer-fine:inline"> · {dragging ? "วางไฟล์คำตอบที่นี่" : "ลากไฟล์มาวางที่นี่"}</span>
-              </span>
-            </button>
+            <AnswerFilePicker onFile={(file) => void readFile(file)} disabled={sourceChanged} dragging={dragging} />
             <div role="status" aria-atomic="true" className={answerFile ? "min-w-0 rounded-lg border border-line px-3 py-2 text-sm" : "sr-only"}>
               {answerFile ? (
                 <>
@@ -359,13 +333,6 @@ export function AdvancedDraftScreen<T extends PreviewDraft>({ kind, includesWp =
                 </>
               ) : null}
             </div>
-            <input ref={fileInput} type="file" accept=".json,.txt,application/json,text/plain" className="hidden"
-              aria-label="เลือกไฟล์คำตอบจาก AI"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) void readFile(file);
-              }} />
           </div>
           <div>
             <Label htmlFor="personal-answer">วางคำตอบจาก AI</Label>

@@ -1,20 +1,26 @@
 import { expect, test, type Page } from "@playwright/test";
 import { field, fillInput, forward, mockApi } from "./helpers";
 
-async function prepare(page: Page) {
+async function prepare(page: Page, kind: "jsa" | "wp") {
   const panel = page.getByRole("region", { name: "1. เตรียมคำสั่ง", exact: true });
-  await expect(panel).toHaveCSS("row-gap", "16px");
+  await expect(panel).toHaveCSS("row-gap", "12px");
   await page.getByLabel("คอมเมนต์ที่ได้รับ").fill("ช่วยปรับข้อความตามรายละเอียดที่ตกลงกัน");
   await page.getByRole("button", { name: "คัดลอกคำสั่ง", exact: true }).click();
   const status = panel.getByRole("status");
   await expect(status).not.toBeEmpty();
-  const link = panel.getByRole("link", { name: "ChatGPT" });
-  const preview = panel.getByText("ดูคำสั่งที่จะคัดลอก", { exact: true });
-  const [statusBox, linkBox, previewBox] = await Promise.all([status.boundingBox(), link.boundingBox(), preview.boundingBox()]);
-  expect(linkBox!.y - (statusBox!.y + statusBox!.height)).toBeGreaterThanOrEqual(15);
-  expect(previewBox!.y - (linkBox!.y + linkBox!.height)).toBeGreaterThanOrEqual(15);
-  await preview.click();
+  const preview = panel.getByRole("button", { name: "ดูคำสั่งที่จะคัดลอก", exact: true });
+  if (await preview.getAttribute("aria-expanded") !== "true") await preview.click();
   const prompt = await page.getByLabel("คำสั่งแก้ตามคอมเมนต์").inputValue();
+  expect(prompt).toContain(`ส่งคำตอบเป็นไฟล์ให้ดาวน์โหลด ชื่อ genjsa-${kind}-revision.json`);
+  expect(prompt).toContain("หากสร้างไฟล์ไม่ได้ ให้ตอบ JSON ทั้งชุดในกล่องโค้ดเดียวแทน");
+  const receive = page.getByRole("form", { name: "2. นำคำตอบกลับมา" });
+  const [pickerBox, textBox] = await Promise.all([
+    receive.getByRole("button", { name: "เลือกไฟล์คำตอบ", exact: true }).boundingBox(),
+    receive.getByLabel("วางคำตอบจาก AI").boundingBox(),
+  ]);
+  expect(pickerBox!.height).toBeGreaterThanOrEqual(112);
+  expect(pickerBox!.width).toBeCloseTo(textBox!.width);
+  expect(textBox!.y - (pickerBox!.y + pickerBox!.height)).toBeGreaterThanOrEqual(12);
   return JSON.parse(prompt.split("\n\n").find((part) => part.startsWith('{"request_id":'))!);
 }
 
@@ -26,7 +32,7 @@ test("JSA review uses manual edits, checks latest text and saves approved change
   const details = field(page, "details-0");
   await details.fill("รายละเอียดที่แก้มือก่อนเตรียมคำสั่ง");
   await page.getByRole("button", { name: "แก้ตามคอมเมนต์" }).click();
-  const request = await prepare(page);
+  const request = await prepare(page, "jsa");
   if (isMobile) expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   expect(request.fields).toContainEqual(expect.objectContaining({ id: "1.details", value: "รายละเอียดที่แก้มือก่อนเตรียมคำสั่ง" }));
   expect(request.context).not.toHaveProperty("supervisor");
@@ -36,7 +42,7 @@ test("JSA review uses manual edits, checks latest text and saves approved change
   await expect(page.locator(".editor-action-bar").getByRole("status")).toContainText("บันทึกในเบราว์เซอร์นี้แล้ว");
   await page.getByRole("button", { name: "แก้ตามคอมเมนต์" }).click();
 
-  await page.getByLabel("คำตอบจากโมเดล", { exact: true }).fill(JSON.stringify({
+  await page.getByLabel("วางคำตอบจาก AI", { exact: true }).fill(JSON.stringify({
     request_id: request.request_id,
     changes: [
       { id: "1.details", comment: "ปรับรายละเอียด", after: "รายละเอียดจากโมเดล" },
@@ -61,7 +67,7 @@ test("JSA review uses manual edits, checks latest text and saves approved change
     .toEqual(expect.arrayContaining(["แก้มือเพิ่มระหว่างรอคำตอบ", "ข้อความที่ตรวจแล้ว"]));
 });
 
-test("WP comment revision restricts structure and keeps the photo with its sub-step", async ({ page }) => {
+test("WP comment revision restricts structure and keeps the photo with its sub-step", async ({ page, isMobile }) => {
   const calls = await mockApi(page);
   await fillInput(page, "JSA + Procedure");
   await page.getByRole("button", { name: "สร้างเอกสาร" }).click();
@@ -83,9 +89,9 @@ test("WP comment revision restricts structure and keeps the photo with its sub-s
   await expect(photo).toBeVisible();
   const sourcePhoto = await photo.getAttribute("src");
   await page.getByRole("button", { name: "แก้ตามคอมเมนต์" }).click();
-  const request = await prepare(page);
+  const request = await prepare(page, "wp");
   expect(request.fields).toContainEqual(expect.objectContaining({ id: "1.1.action", value: "ข้อความ WP ที่แก้มือแล้ว" }));
-  const input = page.getByLabel("คำตอบจากโมเดล", { exact: true });
+  const input = page.getByLabel("วางคำตอบจาก AI", { exact: true });
   await input.fill(JSON.stringify({ request_id: "different-request", changes: [], unresolved: [] }));
   await page.getByRole("button", { name: "ตรวจข้อเสนอ" }).click();
   await expect(page.getByText(/คำตอบมาจากคำสั่งอีกฉบับ/)).toBeVisible();
@@ -94,9 +100,20 @@ test("WP comment revision restricts structure and keeps the photo with its sub-s
   await page.getByRole("button", { name: "ตรวจข้อเสนอ" }).click();
   await expect(page.getByText(/คำตอบมีช่องที่แก้ไม่ได้/)).toBeVisible();
   const validReply = { ...reply, changes: [{ id: "1.1.action", comment: "แก้รายละเอียด", after: "ข้อความ WP ที่ตรวจแล้ว" }] };
-  await page.getByLabel(/เลือกไฟล์คำตอบ/).setInputFiles({
-    name: "revision.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(validReply)),
-  });
+  const fileName = "genjsa-wp-revision.json";
+  const picker = page.getByRole("button", { name: "เลือกไฟล์คำตอบ", exact: true });
+  if (isMobile) {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), picker.tap()]);
+    await chooser.setFiles({ name: fileName, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(validReply)) });
+  } else {
+    const dataTransfer = await page.evaluateHandle(({ fileName, text }) => {
+      const data = new DataTransfer();
+      data.items.add(new File([text], fileName, { type: "application/json" }));
+      return data;
+    }, { fileName, text: JSON.stringify(validReply) });
+    await picker.dispatchEvent("dragover", { dataTransfer });
+    await picker.dispatchEvent("drop", { dataTransfer });
+  }
   await page.getByRole("checkbox", { name: "รับข้อเสนอนี้" }).check();
   await page.getByRole("button", { name: "บันทึกเป็นฉบับแก้ไข" }).click();
   await expect(action).toHaveValue("ข้อความ WP ที่ตรวจแล้ว");

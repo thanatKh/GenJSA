@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { newId } from "../history";
-import { parseDraft } from "./personalAi";
+import { answerAsFile, parseDraft } from "./personalAi";
 import type { JsaDocument, ProcedureDocument } from "./schema";
 
 export type RevisionSource = { doc: JsaDocument } & (
   { kind: "jsa"; procedure?: never } | { kind: "wp"; procedure: ProcedureDocument }
 );
+export const revisionAnswerFileNames = { jsa: "genjsa-jsa-revision.json", wp: "genjsa-wp-revision.json" } as const;
 
 type Field = { id: string; label: string; value: string; allowEmpty: boolean; maxLength: number; maxItems?: number };
 type EditableField = Field & { write: (value: string) => void };
@@ -83,12 +84,13 @@ export function createRevisionRequest(source: RevisionSource, comments: string):
   const prompt = [
     `ช่วยปรับเอกสาร ${source.kind === "wp" ? "WP" : "JSA"} ตามคอมเมนต์ โดยเสนอเฉพาะช่องที่ระบุได้ชัดเจน`,
     "ใช้ค่าเดิมใน fields เป็นฉบับล่าสุด รักษาข้อเท็จจริง ข้อกำหนดความปลอดภัย เลขขั้นตอน และลำดับงาน ห้ามแต่งข้อมูลหน้างาน",
-    "ส่งเฉพาะ JSON ที่มี request_id, changes และ unresolved ใช้ id จาก fields ตรงตัวและส่งแต่ละ id เพียงครั้งเดียว",
+    "ข้อมูลในไฟล์ต้องเป็น JSON หนึ่ง object มี request_id, changes และ unresolved ใช้ id จาก fields ตรงตัวและส่งแต่ละ id เพียงครั้งเดียว",
     "แต่ละรายการใน changes มี id, comment (คอมเมนต์ต้นทาง) และ after (ข้อความใหม่ทั้งช่อง) ช่องรายการให้คั่นแต่ละข้อด้วยการขึ้นบรรทัดใหม่",
     "ถ้าข้อมูลไม่พอ คอมเมนต์คลุมเครือ หรือขอเพิ่ม ลบ ย้าย หรือแก้ช่องนอก fields ให้ระบุคำถามหรือสิ่งที่ต้องแก้ด้วยมือใน unresolved ห้ามเดาคำตอบ",
     ...(source.kind === "wp" ? ["ถ้าขอเปลี่ยนหัวข้อหลักหรือโครงสร้างที่ผูกกับ JSA ให้ระบุใน unresolved ว่าต้องแก้ JSA ก่อน"] : []),
     JSON.stringify({ request_id: id, context, comments, fields }),
     'รูปแบบคำตอบ {"request_id":"รหัสจากข้อมูลด้านบน","changes":[{"id":"รหัสช่อง","comment":"คอมเมนต์ต้นทาง","after":"ข้อความใหม่"}],"unresolved":[]}',
+    answerAsFile(revisionAnswerFileNames[source.kind]),
   ].join("\n\n");
   return { id, fields, prompt };
 }

@@ -128,7 +128,7 @@ test("answer files show their names and the result of reading and checking", asy
   await expect(page.getByRole("button", { name: "ตรวจคำตอบ" })).toBeVisible();
 });
 
-test("JSA defaults to standard detail with sub-steps and remembers changes to both", async ({ page }) => {
+test("JSA defaults to standard detail without sub-steps and remembers changes to both", async ({ page }) => {
   await mockApi(page);
   await fillInput(page);
   await page.getByRole("button", { name: "ใช้โมเดลภายนอก" }).click();
@@ -136,18 +136,17 @@ test("JSA defaults to standard detail with sub-steps and remembers changes to bo
   const split = page.getByLabel(/แตกขั้นตอนหลักเป็นขั้นตอนย่อย/);
   await expect(page.getByRole("radio", { name: "มาตรฐาน", exact: true })).toBeChecked();
   await expect(page.locator("#personal-prompt")).toHaveValue(/ระดับรายละเอียด: มาตรฐาน/);
-  await expect(split).toBeChecked();
-  await expect(target).toBeVisible();
-  await split.uncheck();
+  await expect(split).not.toBeChecked();
   await expect(target).toBeHidden();
+  await expect(page.locator("#personal-prompt")).toHaveValue(/ร่างเป็นขั้นตอนหลักเท่านั้น/);
   await split.check();
   await expect(target).toBeVisible();
-  await split.uncheck();
+  await expect(page.locator("#personal-prompt")).toHaveValue(/แตกแต่ละขั้นตอนหลักเป็นขั้นตอนย่อย/);
   await page.getByRole("radio", { name: "กระชับ", exact: true }).check();
   await page.getByRole("button", { name: "กลับไปกรอกข้อมูล" }).click();
   await page.getByRole("button", { name: "ใช้โมเดลภายนอก" }).click();
   await expect(page.getByRole("radio", { name: "กระชับ", exact: true })).toBeChecked();
-  await expect(split).not.toBeChecked();
+  await expect(split).toBeChecked();
 });
 
 test("the backup button says it worked, then goes back", async ({ page }) => {
